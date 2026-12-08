@@ -1,14 +1,28 @@
 import { useEffect, useState } from 'react';
-import { Link, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from '@mui/material';
+import {
+  Link,
+  Paper,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+} from '@mui/material';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import { Alert, Box, Button, Chip, Stack, Typography } from '@mui/material';
+import { visuallyHidden } from '@mui/utils';
 import {
   DataGrid,
+  GridEditInputCell,
+  GRID_CHECKBOX_SELECTION_FIELD,
   Toolbar,
   ToolbarButton,
   FilterPanelTrigger,
   ColumnsPanelTrigger,
   ExportCsv,
+  useGridApiRef,
   type DataGridProps,
   type GridColDef,
   type GridColumnVisibilityModel,
@@ -80,7 +94,9 @@ export const Editions: Story = {
   name: 'Community / Pro / Premium',
   render: () => (
     <Stack spacing={2}>
-      <Typography variant="h5" component="h2">Data Grid 에디션 비교</Typography>
+      <Typography variant="h5" component="h2">
+        Data Grid 에디션 비교
+      </Typography>
       <Typography color="text.secondary">
         기능을 사용하기 위한 최소 에디션입니다. 이 카탈로그의 그리드 예제는 Community로 실행됩니다.
       </Typography>
@@ -100,7 +116,11 @@ export const Editions: Story = {
                 <TableCell component="th" scope="row">
                   <Chip label={plan.name} size="small" variant="outlined" />
                 </TableCell>
-                <TableCell><code>{plan.packageName}</code><br />{plan.component}</TableCell>
+                <TableCell>
+                  <code>{plan.packageName}</code>
+                  <br />
+                  {plan.component}
+                </TableCell>
                 <TableCell>{plan.features}</TableCell>
                 <TableCell>{plan.availability}</TableCell>
               </TableRow>
@@ -109,8 +129,12 @@ export const Editions: Story = {
         </Table>
       </TableContainer>
       <Stack direction="row" spacing={2}>
-        <Link href="https://mui.com/x/react-data-grid/" target="_blank" rel="noreferrer">공식 예제</Link>
-        <Link href="https://mui.com/pricing/" target="_blank" rel="noreferrer">전체 기능 비교</Link>
+        <Link href="https://mui.com/x/react-data-grid/" target="_blank" rel="noreferrer">
+          공식 예제
+        </Link>
+        <Link href="https://mui.com/pricing/" target="_blank" rel="noreferrer">
+          전체 기능 비교
+        </Link>
       </Stack>
     </Stack>
   ),
@@ -152,6 +176,7 @@ const columns: GridColDef<InventoryRow>[] = [
         label={row.status}
         color={row.status === 'Available' ? 'success' : 'warning'}
         variant="outlined"
+        sx={{ color: 'text.primary' }}
       />
     ),
   },
@@ -159,13 +184,19 @@ const columns: GridColDef<InventoryRow>[] = [
 
 const initialState = { pagination: { paginationModel: { page: 0, pageSize: 10 } } };
 const columnGroupingModel = [
-  { groupId: 'Item details', children: [{ field: 'product' }, { field: 'category' }] },
+  { groupId: 'Selection', children: [{ field: GRID_CHECKBOX_SELECTION_FIELD }] },
+  { groupId: 'Item details', children: [{ field: 'id' }, { field: 'product' }, { field: 'category' }] },
   { groupId: 'Inventory', children: [{ field: 'stock' }, { field: 'price' }, { field: 'status' }] },
 ];
 
 function InventoryGrid(props: Partial<DataGridProps<InventoryRow>>) {
   return (
     <Box sx={{ height: 480, width: '100%', minWidth: 0 }}>
+      {props.loading && (
+        <Box component="span" role="status" sx={visuallyHidden}>
+          Loading inventory
+        </Box>
+      )}
       <DataGrid
         aria-label="Inventory"
         rows={rows}
@@ -173,14 +204,42 @@ function InventoryGrid(props: Partial<DataGridProps<InventoryRow>>) {
         pageSizeOptions={[5, 10, 25]}
         initialState={initialState}
         {...props}
+        slotProps={{
+          ...props.slotProps,
+          loadingOverlay: {
+            variant: 'skeleton',
+            noRowsVariant: 'skeleton',
+            ...props.slotProps?.loadingOverlay,
+          },
+        }}
       />
     </Box>
   );
 }
 
 export const Basic: Story = {
-  args: { showToolbar: true, checkboxSelection: true },
+  args: {
+    showToolbar: true,
+    checkboxSelection: true,
+    disableColumnMenu: false,
+    loading: false,
+    onSortModelChange: fn(),
+    onFilterModelChange: fn(),
+    onPaginationModelChange: fn(),
+    onRowSelectionModelChange: fn(),
+    onColumnVisibilityModelChange: fn(),
+  },
   render: (args) => <InventoryGrid {...args} />,
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const column = canvas.getByRole('columnheader', { name: 'Product' });
+    await userEvent.click(column);
+    await expect(column).toHaveAttribute('aria-sort', 'ascending');
+    await expect(args.onSortModelChange).toHaveBeenLastCalledWith(
+      [{ field: 'product', sort: 'asc' }],
+      expect.anything(),
+    );
+  },
   parameters: {
     docs: {
       description: {
@@ -226,7 +285,13 @@ export const SortingAndFiltering: Story = {
   ),
 };
 
-function ControlledGrid() {
+function ControlledGrid({
+  onFilterModelChange,
+  onSortModelChange,
+  onColumnVisibilityModelChange,
+  ...appearance
+}: Partial<DataGridProps<InventoryRow>>) {
+  const apiRef = useGridApiRef();
   const [filterModel, setFilterModel] = useState<GridFilterModel>({ items: [] });
   const [sortModel, setSortModel] = useState<GridSortModel>([]);
   const [columnVisibilityModel, setColumnVisibilityModel] = useState<GridColumnVisibilityModel>({});
@@ -236,39 +301,79 @@ function ControlledGrid() {
       <Stack direction="row" flexWrap="wrap" spacing={1} useFlexGap>
         <Button
           variant="outlined"
-          onClick={() => setFilterModel({ items: [{ field: 'status', operator: 'is', value: 'Low stock' }] })}
+          onClick={() =>
+            apiRef.current?.setFilterModel({
+              items: [{ field: 'status', operator: 'is', value: 'Low stock' }],
+            })
+          }
         >
           Low stock only
         </Button>
-        <Button variant="outlined" onClick={() => setSortModel([{ field: 'price', sort: 'desc' }])}>
+        <Button
+          variant="outlined"
+          onClick={() => apiRef.current?.setSortModel([{ field: 'price', sort: 'desc' }])}
+        >
           Highest price first
         </Button>
-        <Button onClick={() => {
-          setFilterModel({ items: [] });
-          setSortModel([]);
-          setColumnVisibilityModel({});
-        }}>
+        <Button
+          onClick={() => {
+            apiRef.current?.setFilterModel({ items: [] });
+            apiRef.current?.setSortModel([]);
+            apiRef.current?.setColumnVisibilityModel({});
+          }}
+        >
           Reset view
         </Button>
       </Stack>
       <InventoryGrid
+        {...appearance}
+        apiRef={apiRef}
         showToolbar
         filterModel={filterModel}
-        onFilterModelChange={setFilterModel}
+        onFilterModelChange={(model, details) => {
+          setFilterModel(model);
+          onFilterModelChange?.(model, details);
+        }}
         sortModel={sortModel}
-        onSortModelChange={setSortModel}
+        onSortModelChange={(model, details) => {
+          setSortModel(model);
+          onSortModelChange?.(model, details);
+        }}
         columnVisibilityModel={columnVisibilityModel}
-        onColumnVisibilityModelChange={setColumnVisibilityModel}
+        onColumnVisibilityModelChange={(model, details) => {
+          setColumnVisibilityModel(model);
+          onColumnVisibilityModelChange?.(model, details);
+        }}
       />
     </Stack>
   );
 }
 
 export const ControlledModels: Story = {
-  render: () => <ControlledGrid />,
+  args: {
+    checkboxSelection: false,
+    onFilterModelChange: fn(),
+    onSortModelChange: fn(),
+    onColumnVisibilityModelChange: fn(),
+  },
+  render: (args) => <ControlledGrid {...args} />,
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Low stock only' }));
+    await expect(canvas.queryByRole('gridcell', { name: 'Available' })).not.toBeInTheDocument();
+    await expect(args.onFilterModelChange).toHaveBeenLastCalledWith(
+      { items: [{ field: 'status', operator: 'is', value: 'Low stock' }] },
+      expect.anything(),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Reset view' }));
+    await expect(canvas.getAllByRole('gridcell', { name: 'Available' })[0]).toBeVisible();
+  },
   parameters: {
     docs: {
-      description: { story: '버튼과 그리드 툴바가 같은 정렬·필터·열 표시 상태를 사용합니다. Reset view로 세 설정을 초기화합니다.' },
+      description: {
+        story:
+          '버튼과 그리드 툴바가 같은 정렬·필터·열 표시 상태를 사용합니다. Reset view로 세 설정을 초기화합니다.',
+      },
     },
   },
 };
@@ -285,7 +390,14 @@ function LoadErrorDemo() {
   return (
     <Stack spacing={2}>
       {status === 'error' && (
-        <Alert severity="error" action={<Button color="inherit" onClick={() => setStatus('loading')}>Retry</Button>}>
+        <Alert
+          severity="error"
+          action={
+            <Button color="inherit" onClick={() => setStatus('loading')}>
+              Retry
+            </Button>
+          }
+        >
           Unable to load inventory
         </Alert>
       )}
@@ -298,17 +410,34 @@ export const LoadError: Story = {
   render: () => <LoadErrorDemo />,
   parameters: {
     docs: {
-      description: { story: '데이터 요청 실패를 알리고 Retry를 누르면 로딩 표시 후 데이터를 표시합니다. 요청은 로컬에서 모의합니다.' },
+      description: {
+        story:
+          '데이터 요청 실패를 알리고 Retry를 누르면 로딩 표시 후 데이터를 표시합니다. 요청은 로컬에서 모의합니다.',
+      },
     },
   },
 };
 
-const editableColumns = columns.map((column) => ({
-  ...column,
-  editable: ['product', 'stock', 'price', 'status'].includes(column.field),
-}));
+const editableColumns: GridColDef<InventoryRow>[] = columns.map((column) => {
+  if (column.field === 'status') return { ...column, editable: true };
+  if (!['product', 'stock', 'price'].includes(column.field)) return column;
+  return {
+    ...column,
+    editable: true,
+    renderEditCell: (params) => (
+      <GridEditInputCell
+        {...params}
+        slotProps={{ root: { slotProps: { htmlInput: { 'aria-label': column.headerName } } } }}
+      />
+    ),
+  };
+});
 
-function EditingDemo() {
+function EditingDemo({
+  density,
+  processRowUpdate,
+  onRowSelectionModelChange,
+}: Partial<DataGridProps<InventoryRow>>) {
   const [items, setItems] = useState(rows);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<DataGridProps<InventoryRow>['rowSelectionModel']>({
@@ -357,6 +486,7 @@ function EditingDemo() {
         </Alert>
       )}
       <InventoryGrid
+        density={density}
         rows={items}
         columns={editableColumns}
         columnGroupingModel={columnGroupingModel}
@@ -364,8 +494,11 @@ function EditingDemo() {
         disableRowSelectionExcludeModel
         disableRowSelectionOnClick
         rowSelectionModel={selected}
-        onRowSelectionModelChange={setSelected}
-        processRowUpdate={(row) => {
+        onRowSelectionModelChange={(model, details) => {
+          setSelected(model);
+          onRowSelectionModelChange?.(model, details);
+        }}
+        processRowUpdate={async (row, previousRow, context) => {
           if (
             !row.product.trim() ||
             row.stock == null ||
@@ -379,9 +512,10 @@ function EditingDemo() {
               '상품명을 입력하고 재고는 0 이상의 정수, 가격은 0 이상의 숫자로 입력하세요.',
             );
           }
-          setItems((previous) => previous.map((item) => (item.id === row.id ? row : item)));
+          const updated = processRowUpdate ? await processRowUpdate(row, previousRow, context) : row;
+          setItems((previous) => previous.map((item) => (item.id === row.id ? updated : item)));
           setError('');
-          return row;
+          return updated;
         }}
         onProcessRowUpdateError={(reason: Error) => setError(reason.message)}
       />
@@ -389,9 +523,30 @@ function EditingDemo() {
   );
 }
 
-export const EditableGroupedHeaders: Story = { render: () => <EditingDemo /> };
+export const EditableGroupedHeaders: Story = {
+  args: { processRowUpdate: fn((row: InventoryRow) => row), onRowSelectionModelChange: fn() },
+  render: (args) => <EditingDemo {...args} />,
+  parameters: { controls: { include: ['density'] } },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Add row' }));
+    await userEvent.dblClick(await canvas.findByRole('gridcell', { name: 'New item' }));
+    const input = await canvas.findByRole('textbox');
+    await userEvent.clear(input);
+    await userEvent.keyboard('Updated product{Enter}');
+    await expect(await canvas.findByRole('gridcell', { name: 'Updated product' })).toBeVisible();
+    await expect(args.processRowUpdate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ product: 'Updated product' }),
+      expect.anything(),
+      expect.anything(),
+    );
+  },
+};
 
-function ServerPaginationDemo() {
+function ServerPaginationDemo({
+  density,
+  onPaginationModelChange,
+}: Partial<DataGridProps<InventoryRow>>) {
   const [model, setModel] = useState<GridPaginationModel>({ page: 0, pageSize: 10 });
   const [result, setResult] = useState<{ model: GridPaginationModel; rows: InventoryRow[] }>();
   useEffect(() => {
@@ -404,11 +559,15 @@ function ServerPaginationDemo() {
   const loading = result?.model !== model;
   return (
     <InventoryGrid
+      density={density}
       rows={loading ? [] : result.rows}
       rowCount={rows.length}
       paginationMode="server"
       paginationModel={model}
-      onPaginationModelChange={setModel}
+      onPaginationModelChange={(next, details) => {
+        setModel(next);
+        onPaginationModelChange?.(next, details);
+      }}
       loading={loading}
       disableColumnSorting
       disableColumnFilter
@@ -417,14 +576,26 @@ function ServerPaginationDemo() {
 }
 
 export const ServerPagination: Story = {
-  render: () => <ServerPaginationDemo />,
+  args: { onPaginationModelChange: fn() },
+  render: (args) => <ServerPaginationDemo {...args} />,
   parameters: {
+    controls: { include: ['density'] },
     docs: {
       description: {
         story:
           '350ms 지연을 주는 로컬 데이터로 서버 요청을 모의합니다. 페이지나 페이지 크기가 바뀌면 해당 구간만 그리드에 전달합니다.',
       },
     },
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('gridcell', { name: 'Notebook 1' })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Go to next page' }));
+    await expect(await canvas.findByRole('gridcell', { name: 'Mouse 2' })).toBeVisible();
+    await expect(args.onPaginationModelChange).toHaveBeenLastCalledWith(
+      { page: 1, pageSize: 10 },
+      expect.anything(),
+    );
   },
 };
 
