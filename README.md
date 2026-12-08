@@ -2,6 +2,8 @@
 
 Material UI와 MUI X 컴포넌트를 탐색하는 Storybook입니다. 사이드바에서 컴포넌트를 선택하면 Docs의 예제와 소스 코드, Canvas의 조작 가능한 데모를 볼 수 있습니다.
 
+[배포된 Storybook 열기](https://mui-storybook-gamma.vercel.app/)
+
 ## 실행
 
 Node.js 20 이상이 필요합니다.
