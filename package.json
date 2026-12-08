@@ -16,6 +16,7 @@
     "@mui/lab": "^7.0.1-beta.23",
     "@mui/material": "^7.3.0",
     "@mui/x-charts": "^8.29.3",
+    "@mui/x-chat": "9.0.0-alpha.23",
     "@mui/x-data-grid": "^8.15.0",
     "@mui/x-date-pickers": "^8.15.0",
     "@mui/x-scheduler": "^9.0.0-beta.17",

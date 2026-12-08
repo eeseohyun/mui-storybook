@@ -11,7 +11,10 @@ import {
   ExportCsv,
   type DataGridProps,
   type GridColDef,
+  type GridColumnVisibilityModel,
+  type GridFilterModel,
   type GridPaginationModel,
+  type GridSortModel,
 } from '@mui/x-data-grid';
 
 const meta = {
@@ -27,8 +30,12 @@ const meta = {
   parameters: {
     docs: {
       description: {
-        component:
-          '재고 데이터로 열 정의, 검색과 필터, 선택, 편집, 서버 페이지네이션을 실습합니다. [Data Grid 문서](https://mui.com/x/react-data-grid/) · [API](https://mui.com/x/api/data-grid/data-grid/)',
+        component: [
+          '재고 예제로 Data Grid를 시작하고, 정렬·필터 같은 상태를 앱에서 제어하는 방법을 익힙니다.',
+          '**시작하기** · [설치와 기본 사용법](https://mui.com/x/react-data-grid/quickstart/) · [컴포넌트 API](https://mui.com/x/api/data-grid/data-grid/)',
+          '**데이터 다루기** · [필터](https://mui.com/x/react-data-grid/filtering/) · [편집](https://mui.com/x/react-data-grid/editing/) · [페이지네이션](https://mui.com/x/react-data-grid/pagination/)',
+          '**기능 확인** · [Community / Pro / Premium 라이선스](https://mui.com/x/introduction/licensing/) · [공식 기능 비교](https://mui.com/pricing/)',
+        ].join('\n\n'),
       },
     },
   },
@@ -217,6 +224,83 @@ export const SortingAndFiltering: Story = {
       }}
     />
   ),
+};
+
+function ControlledGrid() {
+  const [filterModel, setFilterModel] = useState<GridFilterModel>({ items: [] });
+  const [sortModel, setSortModel] = useState<GridSortModel>([]);
+  const [columnVisibilityModel, setColumnVisibilityModel] = useState<GridColumnVisibilityModel>({});
+
+  return (
+    <Stack spacing={2}>
+      <Stack direction="row" flexWrap="wrap" spacing={1} useFlexGap>
+        <Button
+          variant="outlined"
+          onClick={() => setFilterModel({ items: [{ field: 'status', operator: 'is', value: 'Low stock' }] })}
+        >
+          Low stock only
+        </Button>
+        <Button variant="outlined" onClick={() => setSortModel([{ field: 'price', sort: 'desc' }])}>
+          Highest price first
+        </Button>
+        <Button onClick={() => {
+          setFilterModel({ items: [] });
+          setSortModel([]);
+          setColumnVisibilityModel({});
+        }}>
+          Reset view
+        </Button>
+      </Stack>
+      <InventoryGrid
+        showToolbar
+        filterModel={filterModel}
+        onFilterModelChange={setFilterModel}
+        sortModel={sortModel}
+        onSortModelChange={setSortModel}
+        columnVisibilityModel={columnVisibilityModel}
+        onColumnVisibilityModelChange={setColumnVisibilityModel}
+      />
+    </Stack>
+  );
+}
+
+export const ControlledModels: Story = {
+  render: () => <ControlledGrid />,
+  parameters: {
+    docs: {
+      description: { story: '버튼과 그리드 툴바가 같은 정렬·필터·열 표시 상태를 사용합니다. Reset view로 세 설정을 초기화합니다.' },
+    },
+  },
+};
+
+function LoadErrorDemo() {
+  const [status, setStatus] = useState<'error' | 'loading' | 'ready'>('error');
+
+  useEffect(() => {
+    if (status !== 'loading') return;
+    const timer = setTimeout(() => setStatus('ready'), 450);
+    return () => clearTimeout(timer);
+  }, [status]);
+
+  return (
+    <Stack spacing={2}>
+      {status === 'error' && (
+        <Alert severity="error" action={<Button color="inherit" onClick={() => setStatus('loading')}>Retry</Button>}>
+          Unable to load inventory
+        </Alert>
+      )}
+      <InventoryGrid rows={status === 'ready' ? rows : []} loading={status === 'loading'} />
+    </Stack>
+  );
+}
+
+export const LoadError: Story = {
+  render: () => <LoadErrorDemo />,
+  parameters: {
+    docs: {
+      description: { story: '데이터 요청 실패를 알리고 Retry를 누르면 로딩 표시 후 데이터를 표시합니다. 요청은 로컬에서 모의합니다.' },
+    },
+  },
 };
 
 const editableColumns = columns.map((column) => ({
