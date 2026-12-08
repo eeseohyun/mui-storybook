@@ -1,0 +1,10 @@
+import type {Meta,StoryObj} from '@storybook/react-vite';
+import {Accordion,AccordionSummary,AccordionDetails,Card,CardContent,CardActions,Typography,Button,Table,TableBody,TableCell,TableHead,TableRow,TableContainer,Paper,Badge,Avatar,Stack,Skeleton,List,ListItem,ListItemText,Divider} from '@mui/material';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+const meta={title:'Data Display/Patterns'} satisfies Meta;export default meta;type Story=StoryObj<typeof meta>;
+export const GroupedTable:Story={render:()=> <TableContainer component={Paper} variant="outlined"><Table size="small"><TableHead><TableRow><TableCell rowSpan={2}>구분</TableCell><TableCell colSpan={2} align="center">임대료</TableCell><TableCell colSpan={2} align="center">임대기간</TableCell></TableRow><TableRow>{['보증금','월세','개시일','종료일'].map(x=><TableCell key={x}>{x}</TableCell>)}</TableRow></TableHead><TableBody>{[1,2,3].map(x=><TableRow key={x}><TableCell>{x}</TableCell><TableCell>10,000,000</TableCell><TableCell>500,000</TableCell><TableCell>2026-01-01</TableCell><TableCell>2027-12-31</TableCell></TableRow>)}</TableBody></Table></TableContainer>};
+export const BadgeAndAvatar:Story={render:()=> <Badge badgeContent={3} color="error"><Avatar>신고</Avatar></Badge>};
+export const LoadingSkeleton:Story={render:()=> <Stack width={300}><Skeleton variant="rectangular" height={80}/><Skeleton/><Skeleton width="60%"/></Stack>};
+export const ListAndDivider:Story={render:()=> <List sx={{width:300}}>{['양도소득세','종합소득세','부가가치세'].map(x=><ListItem key={x} divider><ListItemText primary={x}/></ListItem>)}</List>};
+export const SummaryCard:Story={render:()=> <Card variant="outlined" sx={{maxWidth:340}}><CardContent><Typography color="text.secondary">신고서 작성 건수</Typography><Typography variant="h4">24건</Typography></CardContent><CardActions><Button>상세보기</Button></CardActions></Card>};
+export const ExpandablePanel:Story={render:()=> <Accordion><AccordionSummary expandIcon={<ExpandMoreIcon/>}>신고 안내</AccordionSummary><AccordionDetails>필수 항목을 입력한 후 저장하세요.</AccordionDetails></Accordion>};

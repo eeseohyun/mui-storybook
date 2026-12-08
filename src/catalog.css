@@ -1,0 +1,11 @@
+.catalog-canvas {
+  box-sizing: border-box;
+  max-width: 1280px;
+  margin-inline: auto;
+  min-width: 0;
+  padding: clamp(16px, 4vw, 40px);
+}
+
+.docs-story .catalog-canvas {
+  padding: clamp(12px, 2vw, 24px);
+}

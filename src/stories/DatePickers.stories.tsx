@@ -1,0 +1,12 @@
+import type {Meta,StoryObj} from '@storybook/react-vite';
+import {DateCalendar,DateField,DatePicker,DateTimePicker,TimeClock,TimePicker} from '@mui/x-date-pickers';
+import dayjs from 'dayjs';
+import {Stack} from '@mui/material';
+const meta={title:'MUI X/Date and Time Pickers'} satisfies Meta;export default meta;type Story=StoryObj<typeof meta>;
+export const DateInput:Story={render:()=> <DatePicker label="날짜" format="YYYY-MM-DD" defaultValue={dayjs('2026-01-01')} slotProps={{textField:{size:'small'}}}/>};
+export const DateTimeInput:Story={render:()=> <DateTimePicker label="예약 일시" defaultValue={dayjs('2026-01-01T10:00')} slotProps={{textField:{size:'small'}}}/>};
+export const TimeInput:Story={render:()=> <TimePicker label="예약 시간" defaultValue={dayjs('2026-01-01T10:00')}/>};
+export const Period:Story={render:()=> <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}><DatePicker label="시작일" format="YYYY-MM-DD"/><DatePicker label="종료일" format="YYYY-MM-DD"/></Stack>};
+export const Calendar: Story = { render: () => <DateCalendar defaultValue={dayjs('2026-01-12')} /> };
+export const Clock: Story = { render: () => <TimeClock defaultValue={dayjs('2026-01-12T10:30')} /> };
+export const KeyboardInput: Story = { render: () => <DateField label="날짜 직접 입력" format="YYYY-MM-DD" /> };
